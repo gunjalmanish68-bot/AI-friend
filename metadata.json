@@ -1,0 +1,6 @@
+{
+  "name": "Zyro",
+  "description": "Personal AI voice command agent, device controller, and continuous security shield.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

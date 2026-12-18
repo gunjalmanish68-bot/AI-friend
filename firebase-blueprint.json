@@ -1,0 +1,110 @@
+{
+  "entities": {
+    "UserProfile": {
+      "title": "UserProfile",
+      "description": "Authenticated Zyro user profile, preferences, and voice vault configuration.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string", "description": "Firebase Auth UID of the owner." },
+        "displayName": { "type": "string", "description": "Display name from Google account." },
+        "email": { "type": "string", "description": "Email address from Google account." },
+        "alwaysOnService": { "type": "boolean", "description": "Whether Always-On background service is enabled." },
+        "wakeWordEnabled": { "type": "boolean", "description": "Whether Hey Zyro wake word listening is enabled." },
+        "ttsEnabled": { "type": "boolean", "description": "Whether spoken Text-to-Speech replies are enabled." },
+        "continuousGuardEnabled": { "type": "boolean", "description": "Whether continuous 10s security guard is enabled." },
+        "vaultHasPassphrase": { "type": "boolean", "description": "Whether a voice security vault passphrase is set." },
+        "vaultPassphraseHash": { "type": "string", "description": "Salted SHA-256 hash of vault passphrase." },
+        "createdAt": { "type": "string", "format": "date-time", "description": "Server timestamp of creation (FieldValue.serverTimestamp())." },
+        "updatedAt": { "type": "string", "format": "date-time", "description": "Server timestamp of last update (FieldValue.serverTimestamp())." }
+      },
+      "required": ["userId", "displayName", "alwaysOnService", "wakeWordEnabled", "ttsEnabled", "continuousGuardEnabled", "vaultHasPassphrase", "createdAt", "updatedAt"]
+    },
+    "ScheduledOrder": {
+      "title": "ScheduledOrder",
+      "description": "Timed voice or text action scheduled by the user.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string", "description": "Firebase Auth UID of the owner." },
+        "actionType": { "type": "string", "enum": ["CALL", "SMS", "REMINDER", "OPEN_APP", "ALARM", "OTHER"] },
+        "targetName": { "type": "string", "description": "Target contact or app name." },
+        "targetContact": { "type": "string", "description": "Resolved phone number or package name." },
+        "messageBody": { "type": "string", "description": "Message or reminder text to deliver." },
+        "commandText": { "type": "string", "description": "Original natural language command." },
+        "triggerAtMillis": { "type": "integer", "description": "Epoch milliseconds when the order triggers." },
+        "status": { "type": "string", "enum": ["PENDING", "TRIGGERED", "COMPLETED", "CANCELLED"] },
+        "createdAt": { "type": "string", "format": "date-time", "description": "Server timestamp of creation." },
+        "updatedAt": { "type": "string", "format": "date-time", "description": "Server timestamp of update." }
+      },
+      "required": ["userId", "actionType", "targetName", "commandText", "triggerAtMillis", "status", "createdAt", "updatedAt"]
+    },
+    "CommandHistoryEntry": {
+      "title": "CommandHistoryEntry",
+      "description": "Logged natural language command and Zyro response.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string", "description": "Firebase Auth UID of the owner." },
+        "prompt": { "type": "string", "description": "User spoken or typed command." },
+        "reply": { "type": "string", "description": "Zyro spoken/textual response." },
+        "actionType": { "type": "string", "description": "Classified action badge name." },
+        "actionTarget": { "type": "string", "description": "Target app, contact, or parameter." },
+        "status": { "type": "string", "enum": ["EXECUTED", "SCHEDULED", "FAILED", "INFO"] },
+        "createdAt": { "type": "string", "format": "date-time", "description": "Server timestamp of creation." },
+        "updatedAt": { "type": "string", "format": "date-time", "description": "Server timestamp of update." }
+      },
+      "required": ["userId", "prompt", "reply", "actionType", "status", "createdAt", "updatedAt"]
+    },
+    "AllowlistRule": {
+      "title": "AllowlistRule",
+      "description": "User-defined ignore rule or allowlist pattern for Shield alerts.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string", "description": "Firebase Auth UID of the owner." },
+        "ruleType": { "type": "string", "enum": ["PACKAGE", "KEYWORD", "PHONE", "THREAT_ID"] },
+        "pattern": { "type": "string", "description": "Package name, keyword, phone number, or threat signature." },
+        "label": { "type": "string", "description": "Human-readable note for why it is trusted." },
+        "createdAt": { "type": "string", "format": "date-time", "description": "Server timestamp of creation." },
+        "updatedAt": { "type": "string", "format": "date-time", "description": "Server timestamp of update." }
+      },
+      "required": ["userId", "ruleType", "pattern", "createdAt", "updatedAt"]
+    },
+    "ThreatLog": {
+      "title": "ThreatLog",
+      "description": "Detected device or scam call security event.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string", "description": "Firebase Auth UID of the owner." },
+        "title": { "type": "string", "description": "Short alert title." },
+        "category": { "type": "string", "description": "Category such as APP, ACCESSIBILITY, DEVICE_ADMIN, ADB, LOCKSCREEN, NETWORK, SCAM_CALL." },
+        "severity": { "type": "string", "enum": ["LOW", "MEDIUM", "HIGH", "CRITICAL"] },
+        "target": { "type": "string", "description": "Package name, phone number, or setting key." },
+        "details": { "type": "string", "description": "Remediation and risk explanation." },
+        "status": { "type": "string", "enum": ["ACTIVE", "IGNORED", "RESOLVED"] },
+        "createdAt": { "type": "string", "format": "date-time", "description": "Server timestamp of creation." },
+        "updatedAt": { "type": "string", "format": "date-time", "description": "Server timestamp of update." }
+      },
+      "required": ["userId", "title", "category", "severity", "target", "details", "status", "createdAt", "updatedAt"]
+    }
+  },
+  "firestore": {
+    "/users/{userId}": {
+      "schema": { "$ref": "#/entities/UserProfile" },
+      "description": "Per-user Zyro profile and synced preferences."
+    },
+    "/users/{userId}/scheduledOrders/{orderId}": {
+      "schema": { "$ref": "#/entities/ScheduledOrder" },
+      "description": "Per-user timed scheduled orders."
+    },
+    "/users/{userId}/commandHistory/{entryId}": {
+      "schema": { "$ref": "#/entities/CommandHistoryEntry" },
+      "description": "Per-user voice and text command history."
+    },
+    "/users/{userId}/allowlistRules/{ruleId}": {
+      "schema": { "$ref": "#/entities/AllowlistRule" },
+      "description": "Per-user custom Shield ignore rules and allowlist."
+    },
+    "/users/{userId}/threatLogs/{threatId}": {
+      "schema": { "$ref": "#/entities/ThreatLog" },
+      "description": "Per-user logged security alerts and scam call detections."
+    }
+  }
+}
