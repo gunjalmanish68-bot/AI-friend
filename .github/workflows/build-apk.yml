@@ -11,6 +11,8 @@ permissions:
 jobs:
   build-apk:
     runs-on: ubuntu-latest
+    permissions:
+      contents: write
 
     steps:
       - name: Checkout repository
@@ -27,13 +29,26 @@ jobs:
         with:
           gradle-version: '9.3.1'
 
-      - name: Accept Android SDK licenses
+      - name: Prepare Android SDK & licenses
         run: |
           SDK_DIR="${ANDROID_HOME:-${ANDROID_SDK_ROOT:-/usr/local/lib/android/sdk}}"
-          SDK_MGR="$(find "$SDK_DIR" -name sdkmanager -type f 2>/dev/null | head -n 1)"
-          if [ -n "$SDK_MGR" ]; then
-            chmod +x "$SDK_MGR"
-            yes | "$SDK_MGR" --licenses > /dev/null 2>&1 || true
+          if command -v sudo >/dev/null 2>&1; then
+            sudo mkdir -p "$SDK_DIR/licenses" "$SDK_DIR/platforms" "$SDK_DIR/build-tools" "$SDK_DIR/temp" || true
+            sudo chown "$(id -u):$(id -g)" "$SDK_DIR" || true
+            sudo chown -R "$(id -u):$(id -g)" "$SDK_DIR/licenses" "$SDK_DIR/platforms" "$SDK_DIR/build-tools" "$SDK_DIR/temp" || true
+            sudo chown "$(id -u):$(id -g)" "$SDK_DIR/.knownPackages" 2>/dev/null || true
+          else
+            mkdir -p "$SDK_DIR/licenses" "$SDK_DIR/platforms" "$SDK_DIR/build-tools" "$SDK_DIR/temp"
+          fi
+          printf "24333f8a63b6825ea9c5514f83c2829b004d1fee\n8933bad161af4178b1185d1a37fbf41ea5269c55\nd56f5187479451eabf01fb78af6dfcb131a6481e\n" > "$SDK_DIR/licenses/android-sdk-license"
+          printf "84831b9409646a918e30573bab4c9c91346d8abd\n" > "$SDK_DIR/licenses/android-sdk-preview-license"
+          printf "33b6a2b64607f11b759f320ef9dff4ae5c47d97a\n" > "$SDK_DIR/licenses/google-gdk-license"
+          SDK_MGR="$SDK_DIR/cmdline-tools/latest/bin/sdkmanager"
+          if [ ! -x "$SDK_MGR" ]; then
+            SDK_MGR="$(find "$SDK_DIR/cmdline-tools" -maxdepth 3 -name sdkmanager -type f 2>/dev/null | head -n 1)"
+          fi
+          if [ -n "$SDK_MGR" ] && [ -x "$SDK_MGR" ]; then
+            yes | "$SDK_MGR" --licenses >/dev/null 2>&1 || true
           fi
 
       - name: Provision debug keystore
@@ -56,6 +71,7 @@ jobs:
       - name: Prepare Zyro-debug.apk
         run: |
           APK_PATH="$(find app/build/outputs/apk/debug -name '*.apk' -type f | head -n 1)"
+          test -n "$APK_PATH"
           cp "$APK_PATH" Zyro-debug.apk
 
       - name: Upload Zyro-debug.apk artifact
@@ -65,13 +81,18 @@ jobs:
           path: Zyro-debug.apk
 
       - name: Publish to latest GitHub Release
-        uses: softprops/action-gh-release@v2
-        with:
-          tag_name: latest
-          name: Zyro Latest Build
-          body: "Automated debug APK build for Zyro."
-          files: Zyro-debug.apk
-          make_latest: true
-          fail_on_unmatched_files: true
         env:
-          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git tag -f latest "${{ github.sha }}"
+          git push -f origin latest
+          if gh release view latest >/dev/null 2>&1; then
+            gh release upload latest Zyro-debug.apk --clobber
+          else
+            gh release create latest Zyro-debug.apk \
+              --title "Zyro Latest Build" \
+              --notes "Automated debug APK build for Zyro." \
+              --latest
+          fi
